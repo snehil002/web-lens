@@ -1,19 +1,25 @@
+(()=>{
+
 console.log("Anonymous tracking enabled!");
 
-const backendUrl = "https://web-lens-backend.onrender.com";
-let canSendData;
-let myTimeout;
+const script = document.currentScript;
+const webId = script.getAttribute("webid");
+const backendUrl = script.getAttribute("backendurl");
+let canSendData, myTimeout;
 
 /* create initial user data */
 const userData = {
-  "webId": "SUB001",
+  "webId": webId,
   "currentUrlHost": location.origin,
   "currentPagePath": location.pathname,
   "visiOrOpenDateTime": "",
   "timeOnPageInS": 0,
-  "trafficSource": document.referrer == "" ? "Direct" : document.referrer,
-  "deviceWidth": innerWidth
+  "trafficSource": document.referrer == "" ? "Direct" : new URL(document.referrer).hostname,
+  "deviceWidth": screen.width
 };
+
+const supportsKeepalive = 'keepalive' in Request.prototype;
+const supportsSendBeacon = 'sendBeacon' in navigator;
 
 
 
@@ -60,23 +66,30 @@ function resetUserData() {
 
 /* Send Data to Analytics Server */
 async function sendData () {
-  const URL = `${backendUrl}/save-session-data`;
-
-  const options = {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(userData),
-    keepalive: true
+  if (supportsKeepalive) {
+    const fetchOptions = {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8"
+      },
+      body: JSON.stringify(userData),
+      keepalive: true
+    };
+    try {
+      await fetch(backendUrl, fetchOptions);
+    }
+    catch(err) {
+    }
   }
-
-  try {
-    const response = await fetch(URL, options);
-    const result = await response.json();
-    console.log(result);
-  }
-  catch(err) {
-    console.error(err);
+  else if (supportsSendBeacon) {
+    navigator.sendBeacon(
+      backendUrl,
+      new Blob(
+        [JSON.stringify(userData)],
+        {type: "text/plain;charset=UTF-8"}
+      )
+    );
   }
 }
+
+})();
